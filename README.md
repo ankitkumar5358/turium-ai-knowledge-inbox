@@ -1,0 +1,462 @@
+
+# Turium AI Knowledge Inbox
+
+A full-stack, local AI-powered knowledge management application
+that allows users to save text notes and website content, perform
+semantic search, and ask questions using Retrieval-Augmented
+Generation (RAG).
+
+The application generates answers grounded in stored knowledge
+and provides source citations. AI inference runs locally through
+Ollama without requiring paid AI APIs or API keys.
+
+## Features
+
+- Text and website URL ingestion
+- Background document processing
+- Pending, processing, ready and failed ingestion states
+- Automatic frontend polling during processing
+- Persistent SQLite knowledge storage
+- Local embedding generation
+- Semantic search with cosine similarity
+- Configurable Top-K retrieval and similarity filtering
+- RAG-based question answering
+- Interactive source citations
+- Insufficient-context handling
+- Citation validation and generation retry
+- Configurable URL host allowlist
+- Database health and AI readiness checks
+- Responsive React interface
+- Automated backend tests
+
+## Technology Stack
+
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- TanStack Query
+- Lucide React
+- Vanilla CSS
+- Fetch API
+
+### Backend
+
+- Python
+- FastAPI
+- Uvicorn
+- Pydantic
+- SQLite
+- NumPy
+- HTTPX
+- BeautifulSoup4
+- Pytest
+
+### Artificial Intelligence
+
+- Ollama
+- Qwen 2.5 3B for answer generation
+- all-minilm for text embeddings
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[React Frontend] --> B[FastAPI REST API]
+
+    B --> C[Background Ingestion]
+    C --> D[Text or URL Extraction]
+    D --> E[Text Chunking]
+    E --> F[Ollama Embedding Model]
+    F --> G[(SQLite)]
+
+    B --> H[Semantic Retrieval]
+    G --> H
+    H --> I[Relevant Chunks]
+    I --> J[RAG Context]
+    J --> K[Qwen 2.5 3B]
+    K --> L[Citation Validation]
+    L --> A
+```
+
+## Project Structure
+
+```text
+turium-ai-knowledge-inbox/
+├── backend/
+│   ├── app/
+│   │   ├── repositories/
+│   │   ├── routers/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── utils/
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   └── main.py
+│   ├── data/
+│   ├── tests/
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── README.md
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── features/
+│   │   ├── types/
+│   │   ├── App.tsx
+│   │   ├── main.tsx
+│   │   └── index.css
+│   ├── .env.example
+│   ├── package.json
+│   ├── package-lock.json
+│   └── README.md
+├── .gitignore
+└── README.md
+```
+
+## Prerequisites
+
+- Git
+- Python 3.13
+- Node.js compatible with the included Vite version
+- npm
+- Ollama
+
+Development environment tested with:
+
+- Python 3.13.14
+- Node.js 26.12.0
+- npm 11.20.0
+- Windows
+
+A dedicated GPU is optional but can improve local AI inference speed.
+
+## Installation and Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/ankitkumar5358/turium-ai-knowledge-inbox.git
+cd turium-ai-knowledge-inbox
+```
+
+### 2. Install and configure Ollama
+
+Download Ollama from:
+
+https://ollama.com/download
+
+Download the required models:
+
+```bash
+ollama pull all-minilm
+ollama pull qwen2.5:3b
+```
+
+Verify model availability:
+
+```bash
+ollama list
+```
+
+Ensure Ollama is running at:
+
+http://localhost:11434
+
+### 3. Backend setup
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+For Linux or macOS, activate the environment using:
+
+```bash
+source .venv/bin/activate
+```
+
+Copy environment configuration using:
+
+```bash
+cp .env.example .env
+```
+
+Start the backend:
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The database and required tables are initialized automatically.
+
+Available backend URLs:
+
+- API: http://127.0.0.1:8000
+- Swagger: http://127.0.0.1:8000/docs
+- Health: http://127.0.0.1:8000/api/v1/health
+- Readiness: http://127.0.0.1:8000/api/v1/readiness
+
+### 4. Frontend setup
+
+Open another terminal from the repository root:
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev -- --host localhost --port 5173
+```
+
+For Linux or macOS, use:
+
+```bash
+cp .env.example .env.local
+```
+
+Open the application:
+
+http://localhost:5173
+
+## Application Workflow
+
+### Knowledge ingestion
+
+1. The user submits text or a website URL.
+2. The API validates the request and creates a pending item.
+3. HTTP 202 Accepted is returned.
+4. A background task processes the content.
+5. Content is normalized and split into overlapping chunks.
+6. Ollama generates embeddings.
+7. Chunks and vectors are stored in SQLite.
+8. The knowledge item becomes ready.
+
+If processing fails, the item is marked failed with an error
+message. The frontend polls while processing is active.
+
+### Semantic search
+
+1. Convert the search query into an embedding.
+2. Retrieve ready chunks generated by the configured model.
+3. Calculate cosine similarity using NumPy.
+4. Rank and return the Top-K matching chunks.
+
+### RAG answer generation
+
+1. Retrieve relevant knowledge chunks.
+2. Filter results by the configured similarity threshold.
+3. Construct a prompt with labelled source references.
+4. Generate an answer using the local language model.
+5. Validate the returned citation labels.
+6. Retry generation once if citations are missing or invalid.
+7. Return the answer and its cited source metadata.
+
+If sufficient evidence is unavailable, the system returns
+an insufficient-context response instead of inventing an answer.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | / | Application information |
+| GET | /api/v1/health | Database health |
+| GET | /api/v1/readiness | Ollama and model readiness |
+| POST | /api/v1/ingest | Background knowledge ingestion |
+| POST | /api/v1/knowledge | Synchronous ingestion |
+| GET | /api/v1/knowledge | Paginated knowledge list |
+| GET | /api/v1/knowledge/{item_id} | Get a knowledge item |
+| DELETE | /api/v1/knowledge/{item_id} | Delete knowledge |
+| POST | /api/v1/search | Semantic search |
+| POST | /api/v1/query | RAG question answering |
+
+## Example API Requests
+
+### Ingest a note
+
+POST /api/v1/ingest
+
+```json
+{
+  "title": "Employee Leave Policy",
+  "source_type": "text",
+  "content": "Employees receive 24 days of paid leave each year. They may carry forward up to 10 unused days."
+}
+```
+
+Returns HTTP 202 Accepted with a pending knowledge item.
+
+### Ingest a website
+
+POST /api/v1/ingest
+
+```json
+{
+  "source_type": "url",
+  "source_url": "https://www.iana.org/help/example-domains"
+}
+```
+
+### Semantic search
+
+POST /api/v1/search
+
+```json
+{
+  "query": "Unused annual vacation rollover",
+  "top_k": 3
+}
+```
+
+### Ask a question
+
+POST /api/v1/query
+
+```json
+{
+  "query": "How much unused vacation can roll over?",
+  "top_k": 3,
+  "min_score": 0.35
+}
+```
+
+The response includes the answer, processing status, cited
+knowledge chunks, similarity scores and model information.
+
+## Configuration
+
+Backend configuration is documented in backend/.env.example.
+
+| Setting | Default |
+|---|---|
+| Language model | qwen2.5:3b |
+| Embedding model | all-minilm |
+| Vector dimensions | 384 |
+| Chunk size | 1000 characters |
+| Chunk overlap | 200 characters |
+| Default Top-K | 3 |
+| RAG similarity threshold | 0.35 |
+| LLM context length | 4096 tokens |
+| Maximum generation | 512 tokens |
+| Generation attempts | 2 |
+
+The frontend uses VITE_API_BASE_URL to configure its backend URL.
+
+## URL Security
+
+Website ingestion is restricted to configured HTTPS hosts using
+the URL_ALLOWED_HOSTS environment variable.
+
+The implementation also checks resolved IP addresses, rejects
+credentials and nonstandard ports, disables redirects, enforces
+request timeouts and limits response size.
+
+These safeguards are intended for a local demonstration and
+require further network-level hardening before public deployment.
+
+## Database Design
+
+The SQLite database contains two primary tables:
+
+- knowledge_items: Original text, website metadata, processing
+  status, timestamps and failure information.
+- chunks: Text segments, binary embeddings, chunk indexes and
+  embedding model identifiers.
+
+Embeddings are stored as float32 binary vectors.
+
+Knowledge and chunk updates are transactional. Deleting a
+knowledge item automatically deletes its associated chunks.
+
+Incomplete processing tasks are marked failed on server restart.
+
+## Testing
+
+Run the backend tests:
+
+```bash
+cd backend
+python -m pytest -v
+```
+
+Latest verified backend result:
+
+```text
+46 passed, 1 warning
+```
+
+Tests cover:
+
+- API validation and CRUD operations
+- Text normalization and chunk overlap
+- Embedding serialization
+- Semantic ranking and Top-K filtering
+- RAG responses and insufficient-context handling
+- Citation validation and retry
+- Background ingestion
+- Transaction rollback
+- Interrupted task recovery
+- AI readiness
+- URL security
+
+Automated tests use temporary databases and mocked model
+responses. Real-model integration is verified separately.
+
+Run frontend checks:
+
+```bash
+cd frontend
+npm run build
+npm run lint
+```
+
+## Demonstration
+
+1. Add an employee leave policy note and a remote work policy note.
+2. Wait until processing completes.
+3. Ask about annual leave and unused vacation rollover.
+4. Inspect the answer and click its source citation.
+5. Ask an unsupported question about annual salary.
+6. Ingest an allowed website and ask a question about its content.
+
+## Design Decisions and Tradeoffs
+
+- SQLite provides simple local setup and persistent storage
+  without requiring a separate vector database.
+- NumPy cosine similarity provides transparent, exact retrieval
+  for a small knowledge base.
+- FastAPI BackgroundTasks makes ingestion responsive without
+  introducing an external worker or message broker.
+- Local Ollama models remove the need for paid API credentials.
+- TanStack Query handles request state, cache invalidation and
+  processing-status polling.
+- Explicit citation validation reduces invalid references in
+  generated responses.
+
+## Known Limitations
+
+- Designed for a single-process local deployment.
+- Background tasks are not a durable distributed job queue.
+- URL ingestion supports static HTML rather than JavaScript-rendered
+  websites or PDFs.
+- Exact vector search requires further optimization at larger scale.
+- Character-based chunking may encounter model token limits.
+- Similarity thresholds require evaluation with larger datasets.
+- Small local models may occasionally fail citation formatting.
+- Citation validation confirms source references, not factual
+  correctness of every generated claim.
+- Authentication, rate limiting and production network isolation
+  are outside the current assignment scope.
+
+## Author
+
+Ankit Kumar
+
+- GitHub: https://github.com/ankitkumar5358
+- LinkedIn: https://www.linkedin.com/in/ankit-kumar-1401/
+- Portfolio: https://ankitportfolio1401.netlify.app/
